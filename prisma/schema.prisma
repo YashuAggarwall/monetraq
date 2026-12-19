@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SplitType {
+  EQUAL
+  EXACT
+  PERCENTAGE
+}
+
+enum ExpenseCategory {
+  FOOD
+  RENT
+  TRAVEL
+  BILLS
+  SHOPPING
+  HEALTH
+  ENTERTAINMENT
+  OTHER
+}
+
+model User {
+  id            Int      @id @default(autoincrement())
+  name          String
+  email         String   @unique
+  password      String
+  isActive      Boolean  @default(true)
+  monthlyBudget Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  createdGroups       Group[]              @relation("GroupCreator")
+  memberships         GroupMember[]
+  expensesPaid        Expense[]            @relation("ExpensePayer")
+  expenseShares       ExpenseParticipant[]
+  settlementsSent     Settlement[]         @relation("SettlementSender")
+  settlementsReceived Settlement[]         @relation("SettlementReceiver")
+  personalExpenses    PersonalExpense[]
+  mutualFundHoldings  MutualFundHolding[]
+
+  @@map("users")
+}
+
+model Group {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  createdById Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy   User          @relation("GroupCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  members     GroupMember[]
+  expenses    Expense[]
+  settlements Settlement[]
+
+  @@index([createdById])
+  @@map("groups")
+}
+
+model GroupMember {
+  id       Int      @id @default(autoincrement())
+  groupId  Int
+  userId   Int
+  joinedAt DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([groupId, userId])
+  @@index([userId])
+  @@map("group_members")
+}
+
+model Expense {
+  id          Int       @id @default(autoincrement())
+  groupId     Int
+  paidById    Int
+  description String
+  amount      Int
+  splitType   SplitType
+  expenseDate DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  group        Group                @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  paidBy       User                 @relation("ExpensePayer", fields: [paidById], references: [id], onDelete: Restrict)
+  participants ExpenseParticipant[]
+
+  @@index([groupId, expenseDate])
+  @@index([paidById])
+  @@map("expenses")
+}
+
+model ExpenseParticipant {
+  id          Int  @id @default(autoincrement())
+  expenseId   Int
+  userId      Int
+  shareAmount Int
+  percentage  Int?
+
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([expenseId, userId])
+  @@index([userId])
+  @@map("expense_participants")
+}
+
+model Settlement {
+  id             Int      @id @default(autoincrement())
+  groupId        Int
+  fromUserId     Int
+  toUserId       Int
+  amount         Int
+  idempotencyKey String   @unique
+  note           String?
+  settledAt      DateTime @default(now())
+
+  group    Group @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  fromUser User  @relation("SettlementSender", fields: [fromUserId], references: [id], onDelete: Restrict)
+  toUser   User  @relation("SettlementReceiver", fields: [toUserId], references: [id], onDelete: Restrict)
+
+  @@index([groupId, settledAt])
+  @@index([fromUserId])
+  @@index([toUserId])
+  @@map("settlements")
+}
+
+model PersonalExpense {
+  id          Int             @id @default(autoincrement())
+  userId      Int
+  description String
+  amount      Int
+  category    ExpenseCategory @default(OTHER)
+  expenseDate DateTime        @default(now())
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, expenseDate])
+  @@map("personal_expenses")
+}
+
+model MutualFundHolding {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  schemeCode     Int
+  schemeName     String
+  units          Decimal  @db.Decimal(14, 4)
+  investedAmount Int
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, schemeCode])
+  @@index([userId])
+  @@map("mutual_fund_holdings")
+}
