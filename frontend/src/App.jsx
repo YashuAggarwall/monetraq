@@ -4,7 +4,7 @@ import AuthView from "./components/AuthView.jsx";
 import DashboardView from "./components/DashboardView.jsx";
 import GroupView from "./components/GroupView.jsx";
 import PersonalView from "./components/PersonalView.jsx";
-import MutualFundsView from "./components/MutualFundsView.jsx";
+import AnalyticsView from "./components/AnalyticsView.jsx";
 import AssistantView from "./components/AssistantView.jsx";
 
 export default function App() {
@@ -15,6 +15,7 @@ export default function App() {
   const [groups, setGroups] = useState([]);
   const [balances, setBalances] = useState(null);
   const [monthlySummary, setMonthlySummary] = useState(null);
+  const [chatMessages, setChatMessages] = useState([]);
 
   const loadWorkspace = useCallback(async () => {
     const now = new Date();
@@ -63,6 +64,7 @@ export default function App() {
     setGroups([]);
     setBalances(null);
     setMonthlySummary(null);
+    setChatMessages([]);
     setView({ type: "dashboard" });
   }
 
@@ -100,10 +102,10 @@ export default function App() {
           </button>
           <button
             type="button"
-            className={`nav-item ${view.type === "mutual-funds" ? "active" : ""}`}
-            onClick={() => setView({ type: "mutual-funds" })}
+            className={`nav-item ${view.type === "analytics" ? "active" : ""}`}
+            onClick={() => setView({ type: "analytics" })}
           >
-            <span>Mutual Funds</span>
+            <span>Analytics</span>
           </button>
           <button
             type="button"
@@ -174,9 +176,11 @@ export default function App() {
           <PersonalView onGlobalRefresh={loadWorkspace} />
         )}
 
-        {view.type === "mutual-funds" && <MutualFundsView />}
+        {view.type === "analytics" && <AnalyticsView />}
 
-        {view.type === "assistant" && <AssistantView />}
+        {view.type === "assistant" && (
+          <AssistantView messages={chatMessages} setMessages={setChatMessages} />
+        )}
       </main>
     </div>
   );

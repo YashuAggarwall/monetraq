@@ -4,9 +4,8 @@ import { apiRequest } from "../api.js";
 const STARTER_PROMPTS = [
   "Where did I spend the most this month?",
   "Am I on track with my monthly budget?",
-  "How is my mutual fund portfolio performing?",
-  "Are any of my funds showing an outdated NAV?",
   "Summarize my balances across all groups",
+  "How much is my personal spend vs group share?",
 ];
 
 function renderBold(line) {
@@ -41,8 +40,7 @@ function MessageText({ text }) {
   );
 }
 
-export default function AssistantView() {
-  const [messages, setMessages] = useState([]);
+export default function AssistantView({ messages, setMessages }) {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -92,7 +90,7 @@ export default function AssistantView() {
         <div>
           <h1>AI Insights</h1>
           <p className="page-subtitle">
-            Ask questions about your spending, budget, group balances, and mutual funds.
+            Ask questions about your spending, budget, and group balances.
           </p>
         </div>
         {messages.length > 0 && (
@@ -124,8 +122,8 @@ export default function AssistantView() {
             <div className="chat-empty">
               <div className="chat-empty-title">Ask anything about your money</div>
               <p className="list-meta" style={{ maxWidth: 420, margin: "6px auto 18px" }}>
-                Monetraq AI reads only your summarized monthly spend, budget, group
-                balances, and live mutual fund holdings.
+                Monetraq AI reads only your summarized monthly spend, budget, and group
+                balances.
               </p>
               <div className="prompt-chips">
                 {STARTER_PROMPTS.map((prompt) => (
@@ -173,7 +171,7 @@ export default function AssistantView() {
         <form className="chat-input-bar" onSubmit={handleSubmit}>
           <input
             type="text"
-            placeholder="Ask about your spending, budget, balances, or mutual funds..."
+            placeholder="Ask about your spending, budget, or group balances..."
             value={input}
             onChange={(e) => setInput(e.target.value)}
             maxLength={1000}

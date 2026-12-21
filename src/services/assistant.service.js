@@ -1,7 +1,6 @@
 import AppError from "../utils/appError.js";
 import { getMonthlySummary } from "./personalExpense.service.js";
 import { getUserBalances } from "./balance.service.js";
-import { getPortfolio } from "./mutualFund.service.js";
 
 const FETCH_TIMEOUT_MS = 15000;
 
@@ -14,7 +13,7 @@ function formatPaise(paise) {
   return `${sign}₹${rupees.toLocaleString("en-IN")}.${String(rem).padStart(2, "0")}`;
 }
 
-function buildFinancialSnapshot({ userName, monthly, balances, portfolio }) {
+function buildFinancialSnapshot({ userName, monthly, balances }) {
   const today = new Date().toISOString().slice(0, 10);
 
   const categoryLines =
@@ -36,18 +35,6 @@ function buildFinancialSnapshot({ userName, monthly, balances, portfolio }) {
           .join("\n")
       : "  - Not part of any groups";
 
-  const holdingLines =
-    portfolio.holdings.length > 0
-      ? portfolio.holdings
-          .map((h) => {
-            if (h.navUnavailable) {
-              return `  - ${h.schemeName} (#${h.schemeCode}): ${h.units} units, invested ${formatPaise(h.investedAmount)}, live NAV unavailable`;
-            }
-            return `  - ${h.schemeName} (#${h.schemeCode}): ${h.units} units, invested ${formatPaise(h.investedAmount)}, latest NAV ₹${h.latestNav} (as of ${h.navDate}), current value ${formatPaise(h.currentValue)}, P&L ${formatPaise(h.profitLoss)} (${h.returnPercent}%)`;
-          })
-          .join("\n")
-      : "  - No mutual fund holdings added";
-
   return [
     `Today's date: ${today}`,
     `User name: ${userName}`,
@@ -66,13 +53,6 @@ function buildFinancialSnapshot({ userName, monthly, balances, portfolio }) {
     `- Overall net balance: ${formatPaise(balances.netBalance)} (${balances.status})`,
     `- Per group:`,
     groupLines,
-    "",
-    `MUTUAL FUND PORTFOLIO:`,
-    `- Total invested: ${formatPaise(portfolio.summary.totalInvested)}`,
-    `- Total current value: ${formatPaise(portfolio.summary.totalCurrentValue)}`,
-    `- Total P&L: ${formatPaise(portfolio.summary.totalProfitLoss)} (${portfolio.summary.totalReturnPercent ?? "N/A"}%)`,
-    `- Holdings:`,
-    holdingLines,
   ].join("\n");
 }
 
@@ -83,8 +63,7 @@ Answer the user's question strictly using the financial snapshot below.
 Rules:
 - Use exact INR (₹) numbers from the snapshot. Never invent figures or transactions.
 - Be clear, friendly, and concise (short paragraphs or bullet points).
-- If a mutual fund NAV date looks old compared to today's date, point it out clearly (it may be a merged/closed scheme).
-- Do NOT give regulated buy/sell/hold investment advice or predict stock/fund returns. Remind the user briefly when relevant that you provide data insights, not financial advice.
+- Do NOT give regulated financial advice. Remind the user briefly when relevant that you provide data insights, not financial advice.
 - If the data needed to answer is missing, say so plainly.
 
 USER FINANCIAL SNAPSHOT:
@@ -104,17 +83,15 @@ export async function askAssistant(user, { message, history = [] }) {
   const month = now.getUTCMonth() + 1;
   const year = now.getUTCFullYear();
 
-  const [monthly, balances, portfolio] = await Promise.all([
+  const [monthly, balances] = await Promise.all([
     getMonthlySummary(user.id, { month, year }),
     getUserBalances(user.id),
-    getPortfolio(user.id),
   ]);
 
   const snapshot = buildFinancialSnapshot({
     userName: user.name,
     monthly,
     balances,
-    portfolio,
   });
 
   const recentHistory = history.slice(-6).map((turn) => ({

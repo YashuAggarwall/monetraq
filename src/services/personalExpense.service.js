@@ -121,6 +121,132 @@ export async function getMonthlySummary(userId, { month, year }) {
   };
 }
 
+const SHORT_MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+export async function getMonthlyAnalytics(userId, monthsCount = 6) {
+  const now = new Date();
+  const currentYear = now.getUTCFullYear();
+  const currentMonth = now.getUTCMonth(); // 0-indexed
+
+  const windowStart = new Date(Date.UTC(currentYear, currentMonth - (monthsCount - 1), 1));
+  const windowEnd = new Date(Date.UTC(currentYear, currentMonth + 1, 1));
+  const dateFilter = { gte: windowStart, lt: windowEnd };
+
+  const [personalExpenses, groupShares, userRecord] = await Promise.all([
+    prisma.personalExpense.findMany({
+      where: {
+        userId,
+        expenseDate: dateFilter,
+      },
+      select: {
+        amount: true,
+        category: true,
+        expenseDate: true,
+      },
+    }),
+    prisma.expenseParticipant.findMany({
+      where: {
+        userId,
+        expense: {
+          expenseDate: dateFilter,
+        },
+      },
+      select: {
+        shareAmount: true,
+        expense: {
+          select: {
+            expenseDate: true,
+          },
+        },
+      },
+    }),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { monthlyBudget: true },
+    }),
+  ]);
+
+  const monthBuckets = [];
+  const bucketMap = new Map();
+
+  for (let offset = monthsCount - 1; offset >= 0; offset -= 1) {
+    const d = new Date(Date.UTC(currentYear, currentMonth - offset, 1));
+    const year = d.getUTCFullYear();
+    const month = d.getUTCMonth() + 1;
+    const key = `${year}-${String(month).padStart(2, "0")}`;
+    const bucket = {
+      key,
+      month,
+      year,
+      label: `${SHORT_MONTHS[month - 1]} ${year}`,
+      personalTotal: 0,
+      groupShareTotal: 0,
+      combinedTotal: 0,
+      byCategory: {},
+    };
+    monthBuckets.push(bucket);
+    bucketMap.set(key, bucket);
+  }
+
+  const categoryTotals = new Map();
+
+  for (const item of personalExpenses) {
+    const d = item.expenseDate;
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    const bucket = bucketMap.get(key);
+    if (!bucket) continue;
+
+    bucket.personalTotal += item.amount;
+    bucket.combinedTotal += item.amount;
+    bucket.byCategory[item.category] = (bucket.byCategory[item.category] || 0) + item.amount;
+    categoryTotals.set(item.category, (categoryTotals.get(item.category) || 0) + item.amount);
+  }
+
+  for (const share of groupShares) {
+    const d = share.expense.expenseDate;
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    const bucket = bucketMap.get(key);
+    if (!bucket) continue;
+
+    bucket.groupShareTotal += share.shareAmount;
+    bucket.combinedTotal += share.shareAmount;
+  }
+
+  let totalWindowSpend = 0;
+  let highestMonth = null;
+
+  for (const bucket of monthBuckets) {
+    totalWindowSpend += bucket.combinedTotal;
+    if (!highestMonth || bucket.combinedTotal > highestMonth.combinedTotal) {
+      highestMonth = {
+        key: bucket.key,
+        label: bucket.label,
+        combinedTotal: bucket.combinedTotal,
+      };
+    }
+  }
+
+  let topCategory = null;
+  for (const [category, total] of categoryTotals.entries()) {
+    if (!topCategory || total > topCategory.total) {
+      topCategory = { category, total };
+    }
+  }
+
+  return {
+    monthsCount,
+    monthlyBudget: userRecord?.monthlyBudget ?? null,
+    totalWindowSpend,
+    averageMonthlySpend: Math.round(totalWindowSpend / monthsCount),
+    highestMonth: highestMonth && highestMonth.combinedTotal > 0 ? highestMonth : null,
+    topCategory,
+    months: monthBuckets,
+  };
+}
+
 export async function updatePersonalExpense(userId, expenseId, updates) {
   const existing = await prisma.personalExpense.findFirst({
     where: { id: expenseId, userId },

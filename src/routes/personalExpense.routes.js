@@ -4,6 +4,7 @@ import {
   createPersonalExpense,
   getPersonalExpenses,
   getMonthlySummary,
+  getMonthlyAnalytics,
   updateMonthlyBudget,
   updatePersonalExpense,
   deletePersonalExpense,
@@ -14,6 +15,7 @@ const router = Router();
 router.use(authMiddleware);
 
 router.get("/summary", getMonthlySummary);
+router.get("/analytics", getMonthlyAnalytics);
 router.put("/budget", updateMonthlyBudget);
 router.post("/", createPersonalExpense);
 router.get("/", getPersonalExpenses);

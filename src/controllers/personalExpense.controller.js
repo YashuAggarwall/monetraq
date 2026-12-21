@@ -107,6 +107,21 @@ export async function updateMonthlyBudget(req, res) {
   });
 }
 
+export async function getMonthlyAnalytics(req, res) {
+  const monthsCount = req.query?.months !== undefined ? Number(req.query.months) : 6;
+
+  if (![3, 6, 12].includes(monthsCount)) {
+    throw new AppError("months must be 3, 6, or 12", 400);
+  }
+
+  const analytics = await personalExpenseService.getMonthlyAnalytics(
+    req.user.id,
+    monthsCount
+  );
+
+  return res.status(200).json(analytics);
+}
+
 export async function getMonthlySummary(req, res) {
   const { month, year } = parseMonthYear(req.query);
   const summary = await personalExpenseService.getMonthlySummary(req.user.id, {

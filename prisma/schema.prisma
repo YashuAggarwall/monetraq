@@ -41,7 +41,6 @@ model User {
   settlementsSent     Settlement[]         @relation("SettlementSender")
   settlementsReceived Settlement[]         @relation("SettlementReceiver")
   personalExpenses    PersonalExpense[]
-  mutualFundHoldings  MutualFundHolding[]
 
   @@map("users")
 }
@@ -146,21 +145,4 @@ model PersonalExpense {
 
   @@index([userId, expenseDate])
   @@map("personal_expenses")
-}
-
-model MutualFundHolding {
-  id             Int      @id @default(autoincrement())
-  userId         Int
-  schemeCode     Int
-  schemeName     String
-  units          Decimal  @db.Decimal(14, 4)
-  investedAmount Int
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
-
-  @@unique([userId, schemeCode])
-  @@index([userId])
-  @@map("mutual_fund_holdings")
 }
